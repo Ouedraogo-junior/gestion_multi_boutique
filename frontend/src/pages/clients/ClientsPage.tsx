@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Plus, Search, Pencil, CreditCard, Printer, Eye, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, Search, Pencil, CreditCard, Printer, Eye, ChevronLeft, ChevronRight, AlertCircle, Clock, CheckCircle2 } from 'lucide-react'
 import { useReactToPrint } from 'react-to-print'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,27 @@ import ClientForm from './components/ClientForm'
 import PaiementDialog from './components/PaiementDialog'
 import RecuPaiementImprimable from './components/RecuPaiementImprimable'
 import ClientFilters, { defaultFilters, type ClientFilterValues } from './components/ClientFilters'
+
+// ─── Badge statut de dette (même principe que côté fournisseurs) ─────────────
+type StatutDette = 'non_paye' | 'partiel' | 'solde'
+
+function BadgeStatutDette({ statut }: { statut: StatutDette }) {
+  const config = {
+    non_paye: { label: 'Non payé', icon: AlertCircle,  className: 'bg-red-50 text-red-600 border border-red-200' },
+    partiel:  { label: 'Partiel',  icon: Clock,        className: 'bg-amber-50 text-amber-600 border border-amber-200' },
+    solde:    { label: 'En règle', icon: CheckCircle2, className: 'bg-green-50 text-green-600 border border-green-200' },
+  }
+  const { label, icon: Icon, className } = config[statut]
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${className}`}>
+      <Icon size={12} />
+      {label}
+    </span>
+  )
+}
+
+// ─── Filtre actif ─────────────────────────────────────────────────────────────
+type Filtre = 'tous' | 'non_paye' | 'partiel' | 'solde'
 
 export default function ClientsPage() {
   const { boutiqueId } = useParams()
@@ -30,6 +51,7 @@ export default function ClientsPage() {
   const [clientEdit, setClientEdit]         = useState<Client | null>(null)
   const [clientPaiement, setClientPaiement] = useState<Client | null>(null)
   const [filters, setFilters]               = useState<ClientFilterValues>(defaultFilters)
+  const [filtreStatut, setFiltreStatut]     = useState<Filtre>('tous')
 
   // Stats globales (indépendantes de la pagination)
   const [stats, setStats] = useState({ total_clients: 0, avec_dette: 0, total_dettes: 0, recouvrement_jour: 0 })
@@ -103,6 +125,7 @@ const loadStats = async () => {
     try {
       const params: Record<string, unknown> = { per_page: 25, page }
       if (q) params.search = q
+      if (filtreStatut !== 'tous') params.statut_dette = filtreStatut
 
       const res  = await getClients(id, params)
       const data = res.data?.data ?? res.data
@@ -132,18 +155,19 @@ const loadStats = async () => {
     return () => clearTimeout(t)
   }, [search])
 
-  // Recharge la liste des clients à chaque changement de page ou de recherche
+  // Recharge la liste des clients à chaque changement de page, recherche ou filtre statut
   useEffect(() => {
     loadClients(debouncedSearch)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, page, debouncedSearch])
+  }, [id, page, debouncedSearch, filtreStatut])
+
+  const handleFiltreStatutChange = (f: Filtre) => {
+    setFiltreStatut(f)
+    setPage(1)
+  }
 
 
   const clientsFiltres = useMemo(() => clients.filter(c => {
-     const dette = Number(c.total_dette ?? 0)
-     if (filters.statut === 'avec_dette' && dette <= 0) return false
-     if (filters.statut === 'en_regle'   && dette >  0) return false
-
      if (filters.dateDebut || filters.dateFin) {
        const dernierPai = historiquesPaiements[c.id]?.[0]
        if (!dernierPai) return false
@@ -223,6 +247,28 @@ const loadStats = async () => {
         </div>
       </div>
 
+      {/* Filtres statut */}
+      <div className="flex gap-2 flex-wrap">
+        {([
+          { key: 'tous',     label: 'Tous' },
+          { key: 'non_paye', label: 'Non payés' },
+          { key: 'partiel',  label: 'Partiels' },
+          { key: 'solde',    label: 'Soldés' },
+        ] as { key: Filtre; label: string }[]).map(f => (
+          <button
+            key={f.key}
+            onClick={() => handleFiltreStatutChange(f.key)}
+            className={`px-4 py-1.5 rounded-full text-sm transition-colors border ${
+              filtreStatut === f.key
+                ? 'bg-[#1A7A4A] text-white border-[#1A7A4A]'
+                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
       <ClientFilters
         values={filters}
         onChange={setFilters}
@@ -281,15 +327,7 @@ const loadStats = async () => {
                           : <span className="text-gray-300">—</span>}
                       </td>
                       <td className="py-3 px-4">
-                        {dette > 0 ? (
-                          <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-red-50 text-[#E8314A]">
-                            Dette en cours
-                          </span>
-                        ) : (
-                          <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-[#D4F0E2] text-[#145C38]">
-                            En règle
-                          </span>
-                        )}
+                        <BadgeStatutDette statut={c.statut_dette ?? (dette > 0 ? 'non_paye' : 'solde')} />
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">

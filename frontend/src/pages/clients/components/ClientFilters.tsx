@@ -1,10 +1,8 @@
 import { X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 
 export interface ClientFilterValues {
-  statut: 'tous' | 'avec_dette' | 'en_regle'
   dateDebut: string
   dateFin: string
 }
@@ -16,36 +14,16 @@ interface Props {
 }
 
 export const defaultFilters: ClientFilterValues = {
-  statut: 'tous',
   dateDebut: '',
   dateFin: '',
 }
 
 export default function ClientFilters({ values, onChange, onReset }: Props) {
-  const hasActive =
-    values.statut !== 'tous' || values.dateDebut !== '' || values.dateFin !== ''
+  const hasActive = values.dateDebut !== '' || values.dateFin !== ''
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4">
-      <div className="grid grid-cols-[180px_160px_160px_1fr] gap-4 items-end">
-
-        {/* Statut */}
-        <div className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Statut</span>
-          <Select
-            value={values.statut}
-            onValueChange={v => onChange({ ...values, statut: v as ClientFilterValues['statut'] })}
-          >
-            <SelectTrigger className="h-9 text-sm border-gray-200 rounded-lg">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous</SelectItem>
-              <SelectItem value="avec_dette">Avec dette</SelectItem>
-              <SelectItem value="en_regle">En règle</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="grid grid-cols-[160px_160px_1fr] gap-4 items-end">
 
         {/* Date début */}
         <div className="flex flex-col gap-1">

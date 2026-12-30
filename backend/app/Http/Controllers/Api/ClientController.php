@@ -28,6 +28,10 @@ class ClientController extends Controller
             });
         }
 
+        if ($request->filled('statut_dette') && in_array($request->statut_dette, ['non_paye', 'partiel', 'solde'])) {
+            $query->havingRaw('statut_dette = ?', [$request->statut_dette]);
+        }
+
         return response()->json($query->orderBy('nom')->paginate($request->get('per_page', 25)));
     }
 

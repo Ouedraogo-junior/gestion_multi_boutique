@@ -140,7 +140,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           <div className="flex flex-col items-center gap-2">
             {logoUrl ? (
               <img
-                src={logoUrl}
+                src='null'
                 alt="Logo"
                 className="w-29 h-17 rounded-lg object-cover"
               />

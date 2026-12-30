@@ -81,6 +81,9 @@ class Client extends Model
             ->where('v.boutique_id', $boutiqueId)
             ->groupBy('v.client_id')
             ->select('v.client_id')
+            // Total jamais placé à crédit (avant tout remboursement) — équivalent du
+            // "montant_total_facture" côté fournisseurs.
+            ->selectRaw('COALESCE(SUM(COALESCE(credit.montant_credit, 0)), 0) as total_credit_ventes')
             ->selectRaw('COALESCE(SUM(COALESCE(credit.montant_credit, 0) - COALESCE(paye.montant_paye, 0)), 0) as total_dette');
 
 
@@ -94,6 +97,8 @@ class Client extends Model
             ->where('di.boutique_id', $boutiqueId)
             ->groupBy('di.client_id')
             ->select('di.client_id')
+            ->selectRaw('COALESCE(SUM(di.montant), 0) as total_dette_initiale_brut')
+            ->selectRaw('COALESCE(SUM(pdi.total_paye), 0) as total_paye_dette_initiale')
             ->selectRaw('COALESCE(SUM(di.montant - COALESCE(pdi.total_paye, 0)), 0) as total_dette_initiale');
 
         return $query
@@ -104,8 +109,20 @@ class Client extends Model
             ->select('clients.*')
             ->selectRaw('COALESCE(achat.total_achat, 0) as total_achat')
             ->selectRaw('COALESCE(paye_client.total_paye, 0) as total_paye')
-            ->selectRaw('COALESCE(dette.total_dette, 0) + COALESCE(dette_initiale.total_dette_initiale, 0) as total_dette');
-            }
+            ->selectRaw('COALESCE(dette.total_dette, 0) + COALESCE(dette_initiale.total_dette_initiale, 0) as total_dette')
+            // Statut de la dette, calculé une fois pour toutes ici (même principe que
+            // statut_paiement pour les approvisionnements fournisseurs) :
+            //  - solde     : aucune dette en cours actuellement
+            //  - non_paye  : dette en cours et jamais aucun remboursement effectué
+            //  - partiel   : dette en cours mais des remboursements ont déjà eu lieu
+            ->selectRaw("
+                CASE
+                    WHEN (COALESCE(dette.total_dette, 0) + COALESCE(dette_initiale.total_dette_initiale, 0)) <= 0 THEN 'solde'
+                    WHEN (COALESCE(paye_client.total_paye, 0) + COALESCE(dette_initiale.total_paye_dette_initiale, 0)) <= 0 THEN 'non_paye'
+                    ELSE 'partiel'
+                END as statut_dette
+            ");
+    }
 
     public function getSoldeAvanceAttribute(): float
     {

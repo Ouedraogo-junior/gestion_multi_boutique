@@ -13,6 +13,7 @@ export interface Client {
   total_dette?: number
   total_achat?: number | string
   total_paye?: number | string
+  statut_dette?: 'non_paye' | 'partiel' | 'solde'
 }
 
 export interface Dette {
